@@ -1,8 +1,9 @@
 # MeatMeet X Pro — Home Assistant
 
 A community Home Assistant integration for the **MeatMeet X Pro (ME-BOXS01)** Bluetooth/Wi-Fi meat thermometer.
+Upfront, I am not a coder at all and this was 100% vibe coded with reference to existing repos. I welcome improvements, suggestions, PRs, and forks.
 
-The integration reads the X Pro locally over Bluetooth. No MeatMeet cloud account, app login, or ESPHome firmware modification is required. Home Assistant can use a local Bluetooth adapter or an ESPHome Bluetooth Proxy.
+The integration reads the X Pro locally over Bluetooth. No MeatMeet cloud account or app login required. Home Assistant can use a local Bluetooth adapter or an ESPHome Bluetooth Proxy. The X Pro can only connect to one device at a time, so if using with this integration, the phone app cannot be in use.
 
 > **Status:** Beta / community integration. The X Pro BLE protocol was reverse-engineered from real device captures. Hardware/firmware revisions may behave differently.
 
@@ -18,9 +19,14 @@ It is **not** the same BLE protocol as the MeatMeet S Pro integration by Adirael
 
 Add this repository as a **custom repository** in HACS under **Integrations**, then install **MeatMeet X Pro** and restart Home Assistant.
 
+HACS → ⋮ → Custom repositories → add https://github.com/netcsk/meatmeet-x-pro-ha, category Integration.
+Install Meatmeet, then restart Home Assistant.
+The thermometer is auto-discovered when turned on and within bluetooth range (Settings → Devices & Services). If not, + Add Integration → Meatmeet.
+
 ### Manual
 
 Copy `custom_components/meatmeet_xpro/` into your Home Assistant `config/custom_components/` directory and restart Home Assistant.
+Device discovery should occur automatically when turned on and within bluetooth range (Settings → Devices & Services). If not, + Add Integration → Meatmeet.
 
 ## Setup
 
@@ -28,20 +34,7 @@ The integration supports Bluetooth auto-discovery. When the X Pro is powered on 
 
 Manual setup is also available from **Settings → Devices & services → Add integration → MeatMeet X Pro** by entering the Bluetooth address of the X Pro base.
 
-The base permits only one active Bluetooth connection, so close the MeatMeet phone app while Home Assistant is connected.
-
-### ESPHome Bluetooth Proxy
-
-A Bluetooth Proxy can provide the radio from another location in the house. The ESPHome device should have BLE scanning and the active Bluetooth proxy enabled:
-
-```yaml
-esp32_ble_tracker:
-
-bluetooth_proxy:
-  active: true
-```
-
-The X Pro integration still runs the BLE connection from Home Assistant; the proxy simply provides the remote Bluetooth controller.
+The base permits only one active Bluetooth connection, so close the MeatMeet phone app while Home Assistant is connected. The device bluetooth icon should be flashing during setup or connection to this integration.
 
 ## Entities
 
@@ -70,14 +63,15 @@ Temperature entities become unavailable when no probe telemetry has arrived for 
 
 ### Why there is no refresh-rate setting
 
-Unlike the S Pro implementation, the X Pro integration does not poll the device. The X Pro pushes telemetry over BLE, so there is no Home Assistant-side refresh interval to configure. Adding a fake polling option would not change the device's reporting cadence.
+Unlike the S Pro implementation, the X Pro integration does not poll the device. The X Pro pushes telemetry over BLE, so there is no Home Assistant-side refresh interval to configure.
 
 ## Known limitations
 
 - The X Pro base's own battery percentage has not been decoded from the BLE protocol, so it is not currently exposed.
+- Based on the hardware, if the base is on, both probes report even if one or both probes are inserted into the base. This is similar if the device is plugged in to charge - it turns on and the probes report.
 - Probe target temperatures are visible/usable on the physical X Pro, but the reverse-engineered BLE interface used by this integration is currently read-only; the integration cannot set those targets.
 - Probe names are based on the probe number reported by the base. The integration does not assume specific probe MAC/IDs, so different X Pro kits can be used.
-- Only the X Pro BLE service/protocol is supported. This is intentionally separate from the S Pro integration.
+- Only the X Pro BLE service/protocol is supported.
 
 ## Troubleshooting
 
@@ -92,8 +86,6 @@ For a Bluetooth Proxy, confirm that BLE scanning and the active proxy are enable
 Check the **Connected** diagnostic sensor and **Signal strength** entity. The X Pro normally sends telemetry frequently; a sudden transition to unavailable generally means the BLE connection or probe-to-base radio link has been interrupted.
 
 ### Opening a GitHub issue
-
-Once the repository is created, add its Issues URL to `manifest.json` as `issue_tracker`.
 
 Please include your Home Assistant version, integration version, whether you use a local adapter or Bluetooth Proxy, and the downloaded **Settings → Devices & services → MeatMeet X Pro → Download diagnostics** information. Do not post your Bluetooth address publicly.
 
@@ -114,6 +106,3 @@ pytest -q
 - [Adirael — ha-meatmeet](https://github.com/Adirael/ha-meatmeet): S Pro Home Assistant integration and useful BLE implementation patterns.
 - [makerwolf — Meatmeet-S-Pro-ESPhome](https://github.com/makerwolf/Meatmeet-S-Pro-ESPhome): S Pro protocol reference.
 
-## License
-
-MIT
