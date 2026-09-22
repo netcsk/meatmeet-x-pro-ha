@@ -3,9 +3,9 @@
 A community Home Assistant integration for the **MeatMeet X Pro (ME-BOXS01)** Bluetooth/Wi-Fi meat thermometer.
 Upfront, I am not a coder at all and this was 100% vibe coded with reference to existing repos. I welcome improvements, suggestions, PRs, and forks.
 
-The integration reads the X Pro locally over Bluetooth. No MeatMeet cloud account or app login required. Home Assistant can use a local Bluetooth adapter or an ESPHome Bluetooth Proxy. The X Pro can only connect to one device at a time, so if using with this integration, the phone app cannot be in use.
+The integration reads the X Pro locally over Bluetooth. No MeatMeet cloud account or app login required. Home Assistant can use a local Bluetooth adapter or an ESPHome Bluetooth Proxy. It requires an active connection, so your proxy needs to be setup as active and this will use one of its spots while in use. The X Pro can only connect to one device at a time, so if using with this integration, the phone app cannot be in use.
 
-> **Status:** Beta / community integration. The X Pro BLE protocol was reverse-engineered from real device captures. Hardware/firmware revisions may behave differently.
+> **Status:** Beta / community integration. The X Pro BLE protocol was reverse-engineered from real device captures on my single example. Hardware/firmware revisions may behave differently in the future.
 
 ## Supported hardware
 
