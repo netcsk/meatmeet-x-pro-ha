@@ -1,4 +1,5 @@
 # MeatMeet X Pro — Home Assistant
+![MeatMeet X Pro](custom_components/meatmeet_xpro/brand/icon.png)
 
 A community Home Assistant integration for the **MeatMeet X Pro (ME-BOXS01)** Bluetooth/Wi-Fi meat thermometer.
 Upfront, I am not a coder at all and this was 100% vibe coded with reference to existing repos. I welcome improvements, suggestions, PRs, and forks.
