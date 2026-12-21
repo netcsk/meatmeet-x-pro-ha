@@ -16,11 +16,11 @@ It is **not** the same BLE protocol as the MeatMeet S Pro integration by Adirael
 
 ## Installation
 
-### HACS
+### Marketplace
 
-Add this repository as a **custom repository** in HACS under **Integrations**, then install **MeatMeet X Pro** and restart Home Assistant.
+Add this repository as a **custom repository** in Marketplace under **Integrations**, then install **MeatMeet X Pro** and restart Home Assistant.
 
-HACS → ⋮ → Custom repositories → add https://github.com/netcsk/meatmeet-x-pro-ha, category Integration.
+Marketplace → ⋮ → Custom repositories → add https://github.com/netcsk/meatmeet-x-pro-ha, category Integration.
 Install Meatmeet, then restart Home Assistant.
 The thermometer is auto-discovered when turned on and within bluetooth range (Settings → Devices & Services). If not, + Add Integration → Meatmeet.
 
