@@ -2,10 +2,12 @@
 
 ## 0.7.0
 
-* Add base station **Battery** diagnostic sensor (`0x86` status response).
-* Add **Keep awake** configuration switch (enabled by default) and periodic BLE session/heartbeat writes (`03 01 01` / `03 00`) on `0000f5a1` to prevent the 30-minute idle auto-shutoff.
-* Actively poll base **Battery** (`06 00`) and **USB Power** (`07 00`) status over BLE.
-* Support 5-byte solicited status replies alongside 6-byte CRC-checked status frames.
+* **Base station battery & USB polling:** Add base **Battery** diagnostic sensor (`0x86`) and actively poll base battery (`06 00`) and **USB Power** (`07 00`) over BLE. Both sensors become `Unavailable` when the base disconnects.
+* **Prevent 30-minute auto-shutoff (dock-aware):** Add **Keep awake** and **Sleep when all probes docked** configuration switches (both enabled by default) to send periodic session heartbeats (`03 00`) while probes are in use and allow the base to sleep when all probes are docked.
+* **Preserve base °F / °C display unit:** Stop overwriting the base's temperature unit on connect and add a two-way **Display unit** (`°F` / `°C`) configuration select entity (`03 01 00` / `03 01 01`).
+* **Two-way probe target temperatures:** Add a **Target Temperature** number entity (`0x29` / `0xA9`) on each probe that syncs bidirectionally with the physical base and follows Home Assistant's configured temperature unit. See README Known limitations if using `°F`.
+* **Probe docked detection:** Decode the probe dock flag (byte 27) into a **Docked** diagnostic binary sensor and mark probe temperature sensors `Unavailable` while docked in the base slot.
+* **Base Ambient Average sensor:** Add an **Ambient Average** temperature sensor on the base device that reports the active probe's ambient temperature when one probe is in use, averages both when two are in use, and becomes `Unavailable` when all probes are docked or disconnected.
 
 ## 0.6.0
 
