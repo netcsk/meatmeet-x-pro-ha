@@ -14,6 +14,7 @@ class ProbeReading:
     internals: tuple[float, ...]
     ambient: float
     battery: int
+    docked: bool = False
     raw_hex: str = ""
 
 
@@ -61,6 +62,7 @@ def parse_packet(data: bytes) -> ProbeReading | StatusPacket | None:
         )
         ambient = float(data[13])
         battery = min(100, max(0, data[15]))
+        docked = data[27] == 0x00 if len(data) > 27 else False
 
         return ProbeReading(
             number=probe_number,
@@ -68,6 +70,7 @@ def parse_packet(data: bytes) -> ProbeReading | StatusPacket | None:
             internals=internals,
             ambient=ambient,
             battery=battery,
+            docked=docked,
             raw_hex=data.hex(" "),
         )
 
