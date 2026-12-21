@@ -40,6 +40,7 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.entry = entry
         self.address = entry.data[CONF_ADDRESS].upper()
         self.keep_alive: bool = True
+        self.sleep_when_docked: bool = True
 
         self._state: dict[str, Any] = {
             "probes": {},
@@ -71,6 +72,23 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def connected(self) -> bool:
         """Return True while a live BLE connection is held."""
         return self._client is not None and self._client.is_connected
+
+    @property
+    def all_probes_docked(self) -> bool:
+        """Return True when at least one probe is known and all known probes are docked."""
+        probes = self._state["probes"]
+        return bool(probes) and all(
+            probe.get("docked", False) for probe in probes.values()
+        )
+
+    @property
+    def should_keep_alive(self) -> bool:
+        """Return True when periodic keep-alive writes should actively run."""
+        if not self.keep_alive:
+            return False
+        if self.sleep_when_docked and self.all_probes_docked:
+            return False
+        return True
 
     def probe_is_fresh(self, probe_id: str) -> bool:
         """Return whether telemetry for a specific probe arrived recently."""
@@ -105,8 +123,22 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def async_set_keep_alive(self, enabled: bool) -> None:
         """Enable or disable periodic keep-alive writes to the X Pro base."""
         self.keep_alive = enabled
-        if enabled and self.connected:
-            await self._async_send_session_poll(include_session_start=True)
+        if self.should_keep_alive and self.connected:
+            await self._async_send_session_poll(
+                include_session_start=True,
+                include_heartbeat=True,
+            )
+        self.async_set_updated_data(self._state)
+
+    async def async_set_sleep_when_docked(self, enabled: bool) -> None:
+        """Enable or disable pausing keep-alive writes when all probes are docked."""
+        was_active = self.should_keep_alive
+        self.sleep_when_docked = enabled
+        if not was_active and self.should_keep_alive and self.connected:
+            await self._async_send_session_poll(
+                include_session_start=True,
+                include_heartbeat=True,
+            )
         self.async_set_updated_data(self._state)
 
     async def async_start(self) -> None:
@@ -179,8 +211,10 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.async_set_updated_data(self._state)
         _LOGGER.debug("Connected to MeatMeet X Pro %s", self.address)
 
-        # Always poll base battery and USB power once on connect, and start session if keep_alive is on.
-        await self._async_send_session_poll(include_session_start=self.keep_alive)
+        await self._async_send_session_poll(
+            include_session_start=self.should_keep_alive,
+            include_heartbeat=self.should_keep_alive,
+        )
         self._keepalive_task = asyncio.create_task(
             self._keepalive_loop(),
             name=f"meatmeet_xpro_keepalive_{self.address}",
@@ -190,9 +224,12 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Periodically keep the base awake and poll base battery/USB status."""
         while not self._stopped and self.connected:
             await asyncio.sleep(DEFAULT_KEEPALIVE_SECONDS)
-            if not self.connected or not self.keep_alive:
+            if not self.connected or not self.should_keep_alive:
                 continue
-            await self._async_send_session_poll(include_session_start=False)
+            await self._async_send_session_poll(
+                include_session_start=False,
+                include_heartbeat=True,
+            )
 
     async def _stop_keepalive_task(self) -> None:
         if self._keepalive_task is not None:
@@ -203,14 +240,17 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 pass
             self._keepalive_task = None
 
-    async def _async_send_session_poll(self, include_session_start: bool) -> None:
+    async def _async_send_session_poll(
+        self, include_session_start: bool, include_heartbeat: bool = True
+    ) -> None:
         """Write heartbeat and base status queries to WRITE_CHAR_UUID."""
         commands: list[bytes] = []
         if include_session_start:
             commands.append(CMD_SESSION_ACTIVE)
+        if include_heartbeat:
+            commands.append(CMD_HEARTBEAT)
         commands.extend(
             [
-                CMD_HEARTBEAT,
                 CMD_POLL_BASE_BATTERY,
                 CMD_POLL_USB_POWER,
             ]
@@ -262,6 +302,7 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         now = dt_util.utcnow()
 
         if isinstance(parsed, ProbeReading):
+            was_active = self.should_keep_alive
             self._state["last_frame"] = now
             self._state["last_raw_telemetry"] = parsed.raw_hex
             self._state["probes"][parsed.probe_id] = {
@@ -274,6 +315,15 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "raw_hex": parsed.raw_hex,
             }
             self._schedule_stale_check()
+
+            # Re-activate the base session immediately when a probe is removed from the dock.
+            if not was_active and self.should_keep_alive and self.connected:
+                self.hass.async_create_task(
+                    self._async_send_session_poll(
+                        include_session_start=True,
+                        include_heartbeat=True,
+                    )
+                )
 
         elif isinstance(parsed, StatusPacket):
             self._state["status_packets"][f"0x{parsed.command:02x}"] = parsed.payload
