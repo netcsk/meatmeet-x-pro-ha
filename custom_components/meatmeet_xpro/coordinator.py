@@ -36,7 +36,10 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._state: dict[str, Any] = {
             "probes": {},
             "base_usb_power": None,
+            "status_packets": {},
+            "gatt_characteristics": [],
             "last_frame": None,
+            "last_raw_telemetry": None,
             "connected": False,
         }
         self._client: BleakClientWithServiceCache | None = None
@@ -59,13 +62,21 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Return True while a live BLE connection is held."""
         return self._client is not None and self._client.is_connected
 
+    def probe_is_fresh(self, probe_id: str) -> bool:
+        """Return whether telemetry for a specific probe arrived recently."""
+        probe = self._state["probes"].get(probe_id)
+        if probe is None:
+            return False
+        return dt_util.utcnow() - probe["last_seen"] <= timedelta(
+            seconds=DEFAULT_STALE_SECONDS
+        )
+
     @property
     def data_is_fresh(self) -> bool:
-        """Return whether at least one telemetry frame arrived recently."""
-        last_frame = self._state["last_frame"]
-        if last_frame is None:
-            return False
-        return dt_util.utcnow() - last_frame <= timedelta(seconds=DEFAULT_STALE_SECONDS)
+        """Return whether at least one probe has fresh telemetry."""
+        return any(
+            self.probe_is_fresh(probe_id) for probe_id in self._state["probes"]
+        )
 
     @property
     def available(self) -> bool:
@@ -134,6 +145,16 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self._client = client
 
+        self._state["gatt_characteristics"] = [
+            {
+                "service": service.uuid,
+                "characteristic": char.uuid,
+                "properties": list(char.properties),
+            }
+            for service in client.services
+            for char in service.characteristics
+        ]
+
         await client.start_notify(NOTIFY_CHAR_UUID, self._notification_handler)
         self._state["connected"] = True
         self.async_set_updated_data(self._state)
@@ -171,6 +192,7 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         if isinstance(parsed, ProbeReading):
             self._state["last_frame"] = now
+            self._state["last_raw_telemetry"] = parsed.raw_hex
             self._state["probes"][parsed.probe_id] = {
                 "number": parsed.number,
                 "internals": parsed.internals,
@@ -180,17 +202,33 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             }
             self._schedule_stale_check()
 
-        elif isinstance(parsed, StatusPacket) and parsed.command == STATUS_USB:
-            self._state["base_usb_power"] = bool(parsed.payload)
+        elif isinstance(parsed, StatusPacket):
+            self._state["status_packets"][f"0x{parsed.command:02x}"] = parsed.payload
+            if parsed.command == STATUS_USB:
+                self._state["base_usb_power"] = bool(parsed.payload)
 
         self.async_set_updated_data(self._state)
 
     @callback
     def _schedule_stale_check(self) -> None:
         self._cancel_stale_timer()
+        now = dt_util.utcnow()
+        stale_delta = timedelta(seconds=DEFAULT_STALE_SECONDS)
+        next_expiry = min(
+            (
+                probe["last_seen"] + stale_delta
+                for probe in self._state["probes"].values()
+                if now - probe["last_seen"] <= stale_delta
+            ),
+            default=None,
+        )
+        if next_expiry is None:
+            return
+
+        delay = max(0.5, (next_expiry - now).total_seconds())
         self._stale_unsub = async_call_later(
             self.hass,
-            DEFAULT_STALE_SECONDS,
+            delay,
             self._async_readings_aged_out,
         )
 
@@ -203,10 +241,9 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     @callback
     def _async_readings_aged_out(self, _now: Any) -> None:
         self._stale_unsub = None
-        if not self.data_is_fresh:
-            _LOGGER.debug(
-                "No fresh telemetry from MeatMeet X Pro %s for %s seconds",
-                self.address,
-                DEFAULT_STALE_SECONDS,
-            )
-            self.async_update_listeners()
+        _LOGGER.debug(
+            "Checking for stale telemetry from MeatMeet X Pro %s",
+            self.address,
+        )
+        self.async_update_listeners()
+        self._schedule_stale_check()
