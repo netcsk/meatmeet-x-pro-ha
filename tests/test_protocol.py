@@ -28,6 +28,20 @@ def test_probe_packet_clamps_battery():
     assert result.battery == 100
 
 
+def test_solicited_base_battery():
+    result = parse_packet(bytes.fromhex("4D 45 86 01 54"))
+    assert isinstance(result, StatusPacket)
+    assert result.command == 0x86
+    assert result.payload == 84
+
+
+def test_solicited_usb_power_off():
+    result = parse_packet(bytes.fromhex("4D 45 87 01 00"))
+    assert isinstance(result, StatusPacket)
+    assert result.command == 0x87
+    assert result.payload == 0
+
+
 def test_usb_power_on():
     result = parse_packet(bytes.fromhex("4D 45 87 01 01 E6"))
     assert isinstance(result, StatusPacket)
