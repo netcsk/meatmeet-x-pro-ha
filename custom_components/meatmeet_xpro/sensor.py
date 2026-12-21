@@ -128,7 +128,12 @@ async def async_setup_entry(
 
     add_new_probes()
     entry.async_on_unload(coordinator.async_add_listener(add_new_probes))
-    async_add_entities([MeatMeetRssiSensor(coordinator)])
+    async_add_entities(
+        [
+            MeatMeetBaseBatterySensor(coordinator),
+            MeatMeetRssiSensor(coordinator),
+        ]
+    )
 
 
 class MeatMeetSensor(CoordinatorEntity[MeatMeetCoordinator], SensorEntity):
@@ -170,6 +175,36 @@ class MeatMeetSensor(CoordinatorEntity[MeatMeetCoordinator], SensorEntity):
     @property
     def available(self) -> bool:
         return self.coordinator.probe_is_fresh(self._probe_id)
+
+
+class MeatMeetBaseBatterySensor(CoordinatorEntity[MeatMeetCoordinator], SensorEntity):
+    """Diagnostic battery percentage for the X Pro base station."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Battery"
+    _attr_device_class = SensorDeviceClass.BATTERY
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator: MeatMeetCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{coordinator.address}_base_battery"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, coordinator.address)},
+            connections={(CONNECTION_BLUETOOTH, coordinator.address)},
+            name=BASE_NAME,
+            manufacturer="MeatMeet",
+            model="X Pro Base",
+        )
+
+    @property
+    def native_value(self) -> int | None:
+        return self.coordinator.data.get("base_battery")
+
+    @property
+    def available(self) -> bool:
+        return self.coordinator.data.get("base_battery") is not None
 
 
 class MeatMeetRssiSensor(CoordinatorEntity[MeatMeetCoordinator], SensorEntity):
