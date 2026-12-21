@@ -45,10 +45,7 @@ class MeatMeetTargetTemperatureNumber(
     _attr_name = "Target Temperature"
     _attr_icon = "mdi:thermometer-check"
     _attr_device_class = NumberDeviceClass.TEMPERATURE
-    _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
-    _attr_native_min_value = 0.0
-    _attr_native_max_value = 300.0
-    _attr_native_step = 0.5
+    _attr_native_step = 0.1
     _attr_mode = NumberMode.BOX
 
     def __init__(self, coordinator: MeatMeetCoordinator, probe_id: str) -> None:
@@ -66,12 +63,36 @@ class MeatMeetTargetTemperatureNumber(
         )
 
     @property
+    def _is_fahrenheit(self) -> bool:
+        return self.hass.config.units.temperature_unit == UnitOfTemperature.FAHRENHEIT
+
+    @property
+    def native_unit_of_measurement(self) -> UnitOfTemperature:
+        if self._is_fahrenheit:
+            return UnitOfTemperature.FAHRENHEIT
+        return UnitOfTemperature.CELSIUS
+
+    @property
+    def native_min_value(self) -> float:
+        return 32.0 if self._is_fahrenheit else 0.0
+
+    @property
+    def native_max_value(self) -> float:
+        return 572.0 if self._is_fahrenheit else 300.0
+
+    @property
     def native_value(self) -> float | None:
-        return self.coordinator.target_temperature(self._probe_id)
+        temp_c = self.coordinator.target_temperature(self._probe_id)
+        if temp_c is None:
+            return None
+        if self._is_fahrenheit:
+            return round(temp_c * 9.0 / 5.0 + 32.0, 1)
+        return round(temp_c, 1)
 
     @property
     def available(self) -> bool:
         return self.coordinator.probe_is_fresh(self._probe_id)
 
     async def async_set_native_value(self, value: float) -> None:
-        await self.coordinator.async_set_target_temperature(self._probe_id, value)
+        temp_c = (value - 32.0) * 5.0 / 9.0 if self._is_fahrenheit else value
+        await self.coordinator.async_set_target_temperature(self._probe_id, temp_c)
