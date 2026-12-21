@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .const import TELEMETRY_HEADER
+from .const import CMD_SET_TARGET_PREFIX, CMD_TARGET_TEMP_ACK, TELEMETRY_HEADER
 
 
 @dataclass(frozen=True)
@@ -26,8 +26,20 @@ class StatusPacket:
     payload: int
 
 
+@dataclass(frozen=True)
+class TargetTemperaturePacket:
+    """A decoded probe target temperature frame (0xA9)."""
+
+    probe_id: str
+    target_temp: float
+
+
 def _mac_from_bytes(data: bytes) -> str:
     return ":".join(f"{byte:02X}" for byte in data)
+
+
+def _bytes_from_mac(probe_id: str) -> bytes:
+    return bytes.fromhex(probe_id.replace(":", ""))
 
 
 def crc8_07(data: bytes) -> int:
@@ -43,7 +55,18 @@ def crc8_07(data: bytes) -> int:
     return crc
 
 
-def parse_packet(data: bytes) -> ProbeReading | StatusPacket | None:
+def build_target_temperature_command(probe_id: str, temp_celsius: float) -> bytes:
+    """Build a 12-byte command to set a probe's target temperature in Celsius."""
+    mac_bytes = _bytes_from_mac(probe_id)
+    if len(mac_bytes) != 6:
+        raise ValueError(f"Invalid probe identifier: {probe_id}")
+    raw_temp = max(0, min(65535, round(temp_celsius * 100)))
+    return CMD_SET_TARGET_PREFIX + mac_bytes + raw_temp.to_bytes(2, "little")
+
+
+def parse_packet(
+    data: bytes,
+) -> ProbeReading | StatusPacket | TargetTemperaturePacket | None:
     """Decode a supported X Pro BLE notification, otherwise return None."""
     if len(data) < 3 or data[0:2] != b"ME":
         return None
@@ -73,6 +96,14 @@ def parse_packet(data: bytes) -> ProbeReading | StatusPacket | None:
             docked=docked,
             raw_hex=data.hex(" "),
         )
+
+    # Probe target temperature ack (12 bytes) or unsolicited base update (13 bytes + CRC8).
+    if data[2] == CMD_TARGET_TEMP_ACK and len(data) in (12, 13) and data[3] == 0x08:
+        if len(data) == 13 and crc8_07(data[:12]) != data[12]:
+            return None
+        probe_id = _mac_from_bytes(data[4:10])
+        target_temp = round(int.from_bytes(data[10:12], "little") / 100, 2)
+        return TargetTemperaturePacket(probe_id=probe_id, target_temp=target_temp)
 
     # Solicited 5-byte status packets: ME <command> 01 <payload>.
     if len(data) == 5 and data[3] == 0x01:
