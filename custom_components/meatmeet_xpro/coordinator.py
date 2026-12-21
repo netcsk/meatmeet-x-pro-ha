@@ -18,16 +18,26 @@ from .const import (
     CMD_HEARTBEAT,
     CMD_POLL_BASE_BATTERY,
     CMD_POLL_USB_POWER,
-    CMD_SESSION_ACTIVE,
+    CMD_SET_UNIT_CELSIUS,
+    CMD_SET_UNIT_FAHRENHEIT,
     DEFAULT_KEEPALIVE_SECONDS,
     DEFAULT_STALE_SECONDS,
     DOMAIN,
     NOTIFY_CHAR_UUID,
     STATUS_BASE_BATTERY,
+    STATUS_DISPLAY_UNIT,
     STATUS_USB,
+    UNIT_CELSIUS,
+    UNIT_FAHRENHEIT,
     WRITE_CHAR_UUID,
 )
-from .protocol import ProbeReading, StatusPacket, parse_packet
+from .protocol import (
+    ProbeReading,
+    StatusPacket,
+    TargetTemperaturePacket,
+    build_target_temperature_command,
+    parse_packet,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -44,6 +54,8 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         self._state: dict[str, Any] = {
             "probes": {},
+            "target_temps": {},
+            "display_unit": None,
             "base_battery": None,
             "base_usb_power": None,
             "status_packets": {},
@@ -120,14 +132,15 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Return the latest state for a probe."""
         return self._state["probes"].get(probe_id)
 
+    def target_temperature(self, probe_id: str) -> float | None:
+        """Return the latest target temperature (in Celsius) for a probe."""
+        return self._state["target_temps"].get(probe_id)
+
     async def async_set_keep_alive(self, enabled: bool) -> None:
         """Enable or disable periodic keep-alive writes to the X Pro base."""
         self.keep_alive = enabled
         if self.should_keep_alive and self.connected:
-            await self._async_send_session_poll(
-                include_session_start=True,
-                include_heartbeat=True,
-            )
+            await self._async_send_status_poll()
         self.async_set_updated_data(self._state)
 
     async def async_set_sleep_when_docked(self, enabled: bool) -> None:
@@ -135,11 +148,28 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         was_active = self.should_keep_alive
         self.sleep_when_docked = enabled
         if not was_active and self.should_keep_alive and self.connected:
-            await self._async_send_session_poll(
-                include_session_start=True,
-                include_heartbeat=True,
-            )
+            await self._async_send_status_poll()
         self.async_set_updated_data(self._state)
+
+    async def async_set_display_unit(self, unit: str) -> None:
+        """Set the base station display unit (°F or °C)."""
+        cmd = (
+            CMD_SET_UNIT_CELSIUS
+            if unit == UNIT_CELSIUS
+            else CMD_SET_UNIT_FAHRENHEIT
+        )
+        if await self._async_write_command(cmd):
+            self._state["display_unit"] = unit
+            self.async_set_updated_data(self._state)
+
+    async def async_set_target_temperature(
+        self, probe_id: str, temp_celsius: float
+    ) -> None:
+        """Set a probe's target temperature (in Celsius) on the X Pro base."""
+        cmd = build_target_temperature_command(probe_id, temp_celsius)
+        if await self._async_write_command(cmd):
+            self._state["target_temps"][probe_id] = round(temp_celsius, 2)
+            self.async_set_updated_data(self._state)
 
     async def async_start(self) -> None:
         self._stopped = False
@@ -211,25 +241,20 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.async_set_updated_data(self._state)
         _LOGGER.debug("Connected to MeatMeet X Pro %s", self.address)
 
-        await self._async_send_session_poll(
-            include_session_start=self.should_keep_alive,
-            include_heartbeat=self.should_keep_alive,
-        )
+        # Query display unit, base battery, and USB power without altering the base's °F/°C unit.
+        await self._async_send_status_poll()
         self._keepalive_task = asyncio.create_task(
             self._keepalive_loop(),
             name=f"meatmeet_xpro_keepalive_{self.address}",
         )
 
     async def _keepalive_loop(self) -> None:
-        """Periodically keep the base awake and poll base battery/USB status."""
+        """Periodically keep the base awake and poll base battery/USB/unit status."""
         while not self._stopped and self.connected:
             await asyncio.sleep(DEFAULT_KEEPALIVE_SECONDS)
             if not self.connected or not self.should_keep_alive:
                 continue
-            await self._async_send_session_poll(
-                include_session_start=False,
-                include_heartbeat=True,
-            )
+            await self._async_send_status_poll()
 
     async def _stop_keepalive_task(self) -> None:
         if self._keepalive_task is not None:
@@ -240,36 +265,28 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 pass
             self._keepalive_task = None
 
-    async def _async_send_session_poll(
-        self, include_session_start: bool, include_heartbeat: bool = True
-    ) -> None:
-        """Write heartbeat and base status queries to WRITE_CHAR_UUID."""
-        commands: list[bytes] = []
-        if include_session_start:
-            commands.append(CMD_SESSION_ACTIVE)
-        if include_heartbeat:
-            commands.append(CMD_HEARTBEAT)
-        commands.extend(
-            [
-                CMD_POLL_BASE_BATTERY,
-                CMD_POLL_USB_POWER,
-            ]
-        )
+    async def _async_write_command(self, cmd: bytes) -> bool:
+        """Write a single command frame to WRITE_CHAR_UUID."""
+        if not self.connected or self._client is None:
+            return False
+        try:
+            await self._client.write_gatt_char(WRITE_CHAR_UUID, cmd, response=True)
+            return True
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug(
+                "MeatMeet write %s failed on %s: %s",
+                cmd.hex(" "),
+                self.address,
+                err,
+            )
+            return False
 
-        for cmd in commands:
-            if not self.connected or self._client is None:
+    async def _async_send_status_poll(self) -> None:
+        """Query display unit, base battery, and USB power without changing settings."""
+        for cmd in (CMD_HEARTBEAT, CMD_POLL_BASE_BATTERY, CMD_POLL_USB_POWER):
+            if not await self._async_write_command(cmd):
                 return
-            try:
-                await self._client.write_gatt_char(WRITE_CHAR_UUID, cmd, response=True)
-                await asyncio.sleep(0.15)
-            except Exception as err:  # noqa: BLE001
-                _LOGGER.debug(
-                    "MeatMeet write %s failed on %s: %s",
-                    cmd.hex(" "),
-                    self.address,
-                    err,
-                )
-                return
+            await asyncio.sleep(0.15)
 
     async def _disconnect(self) -> None:
         client = self._client
@@ -316,18 +333,20 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             }
             self._schedule_stale_check()
 
-            # Re-activate the base session immediately when a probe is removed from the dock.
+            # Resume polling immediately when a probe is removed from the dock.
             if not was_active and self.should_keep_alive and self.connected:
-                self.hass.async_create_task(
-                    self._async_send_session_poll(
-                        include_session_start=True,
-                        include_heartbeat=True,
-                    )
-                )
+                self.hass.async_create_task(self._async_send_status_poll())
+
+        elif isinstance(parsed, TargetTemperaturePacket):
+            self._state["target_temps"][parsed.probe_id] = parsed.target_temp
 
         elif isinstance(parsed, StatusPacket):
             self._state["status_packets"][f"0x{parsed.command:02x}"] = parsed.payload
-            if parsed.command == STATUS_BASE_BATTERY:
+            if parsed.command == STATUS_DISPLAY_UNIT:
+                self._state["display_unit"] = (
+                    UNIT_CELSIUS if parsed.payload == 1 else UNIT_FAHRENHEIT
+                )
+            elif parsed.command == STATUS_BASE_BATTERY:
                 self._state["base_battery"] = min(100, max(0, parsed.payload))
             elif parsed.command == STATUS_USB:
                 self._state["base_usb_power"] = bool(parsed.payload)
