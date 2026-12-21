@@ -269,6 +269,7 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "internals": parsed.internals,
                 "ambient": parsed.ambient,
                 "battery": parsed.battery,
+                "docked": parsed.docked,
                 "last_seen": now,
                 "raw_hex": parsed.raw_hex,
             }
