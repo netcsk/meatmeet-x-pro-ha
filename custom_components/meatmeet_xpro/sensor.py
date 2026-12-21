@@ -15,7 +15,7 @@ from homeassistant.const import (
     SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
     UnitOfTemperature,
 )
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -163,14 +163,13 @@ class MeatMeetSensor(CoordinatorEntity[MeatMeetCoordinator], SensorEntity):
     @property
     def native_value(self) -> float | int | None:
         probe = self.coordinator.probe(self._probe_id)
-        if probe is None or not self.coordinator.data_is_fresh:
+        if probe is None or not self.coordinator.probe_is_fresh(self._probe_id):
             return None
         return self.entity_description.value_fn(probe)
 
     @property
     def available(self) -> bool:
-        probe = self.coordinator.probe(self._probe_id)
-        return probe is not None and self.coordinator.data_is_fresh
+        return self.coordinator.probe_is_fresh(self._probe_id)
 
 
 class MeatMeetRssiSensor(CoordinatorEntity[MeatMeetCoordinator], SensorEntity):
@@ -189,6 +188,7 @@ class MeatMeetRssiSensor(CoordinatorEntity[MeatMeetCoordinator], SensorEntity):
         self._attr_unique_id = f"{coordinator.address}_rssi"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, coordinator.address)},
+            connections={(CONNECTION_BLUETOOTH, coordinator.address)},
             name=BASE_NAME,
             manufacturer="MeatMeet",
             model="X Pro Base",
