@@ -5,7 +5,7 @@ from homeassistant.core import HomeAssistant
 
 from .coordinator import MeatMeetCoordinator
 
-PLATFORMS = ["binary_sensor", "sensor"]
+PLATFORMS = ["binary_sensor", "sensor", "switch"]
 type MeatMeetConfigEntry = ConfigEntry[MeatMeetCoordinator]
 
 
