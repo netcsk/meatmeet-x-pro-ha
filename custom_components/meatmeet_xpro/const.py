@@ -20,18 +20,25 @@ BASE_NAME = "MeatMeet X Pro"
 # 18-19 internal 3
 # 20-21 internal 4
 # 22-23 internal 5
+# 27 docked flag (0x00 = in base slot, 0x01 = removed)
 TELEMETRY_HEADER = bytes((0x4D, 0x45, 0xA6))
 
 # Commands sent to WRITE_CHAR_UUID (captured from official MeatMeet app).
-CMD_SESSION_ACTIVE = bytes((0x4D, 0x45, 0x03, 0x01, 0x01))
+CMD_SET_UNIT_FAHRENHEIT = bytes((0x4D, 0x45, 0x03, 0x01, 0x00))
+CMD_SET_UNIT_CELSIUS = bytes((0x4D, 0x45, 0x03, 0x01, 0x01))
 CMD_HEARTBEAT = bytes((0x4D, 0x45, 0x03, 0x00))
 CMD_POLL_BASE_BATTERY = bytes((0x4D, 0x45, 0x06, 0x00))
 CMD_POLL_USB_POWER = bytes((0x4D, 0x45, 0x07, 0x00))
+CMD_SET_TARGET_PREFIX = bytes((0x4D, 0x45, 0x29, 0x08))
 
-# Short status response commands.
-STATUS_HEARTBEAT = 0x83
+# Status / target response commands.
+STATUS_DISPLAY_UNIT = 0x83
 STATUS_BASE_BATTERY = 0x86
 STATUS_USB = 0x87
+CMD_TARGET_TEMP_ACK = 0xA9
+
+UNIT_FAHRENHEIT = "°F"
+UNIT_CELSIUS = "°C"
 
 DEFAULT_STALE_SECONDS = 15
 DEFAULT_KEEPALIVE_SECONDS = 15
