@@ -1,13 +1,17 @@
 # MeatMeet X Pro — Home Assistant
 
-![MeatMeet X Pro](custom_components/meatmeet_xpro/brand/icon.png)
-
 A community Home Assistant integration for the **MeatMeet X Pro (ME-BOXS01)** Bluetooth/Wi-Fi meat thermometer.
 Upfront, I am not a coder at all and this was 100% vibe coded with reference to existing repos. I welcome improvements, suggestions, PRs, and forks.
 
 The integration communicates with the X Pro locally over Bluetooth. No MeatMeet cloud account or app login is required. Home Assistant can use a local Bluetooth adapter or an ESPHome Bluetooth Proxy. Because the integration holds an active connection, your Bluetooth Proxy needs active connections enabled and this device will use one connection slot while connected. The X Pro only allows one active Bluetooth connection at a time, so close the MeatMeet phone app while using Home Assistant.
 
-> **Status:** Beta / community integration. The X Pro BLE protocol was reverse-engineered from real device captures on a single unit. Future hardware or firmware revisions may behave differently.
+> **Status:** The X Pro BLE protocol was reverse-engineered from real device captures on a single unit. Future hardware or firmware revisions may behave differently.
+
+## Screenshots
+
+| Base Device | Probe Device |
+| :---: | :---: |
+| ![MeatMeet X Pro base](docs/images/Base.png) | ![MeatMeet X Pro probe](docs/images/Probe.png) |
 
 ## Supported hardware
 
@@ -57,7 +61,7 @@ Each X Pro probe discovered by the base gets its own Home Assistant device linke
 | Docked | Binary sensor | `On` when the probe is seated in the base slot, `Off` when removed (diagnostic) |
 
 * **Docked behavior:** When a probe is seated in the base slot (**Docked** = `On`), its seven temperature sensors become `Unavailable` (matching `OFF` on the physical base display) so room/slot temperatures do not pollute cook graphs or automations. **Battery** and **Target Temperature** remain available while docked.
-* **Stale timeout:** Probe entities become `Unavailable` if no telemetry arrives for that probe within 15 seconds.
+* **Stale timeout:** Probe entities become `Unavailable` if no telemetry arrives for that probe within 60 seconds.
 
 ### Base device (`MeatMeet X Pro`)
 
@@ -93,7 +97,7 @@ If using an ESPHome Bluetooth Proxy, confirm that `active: true` is enabled unde
 
 ### Temperatures stop updating
 
-Check the **Connected** and **Docked** diagnostic sensors along with **Signal strength**. Temperature sensors intentionally go `Unavailable` when a probe is docked in the base slot or when no packets arrive for 15 seconds.
+Check the **Connected** and **Docked** diagnostic sensors along with **Signal strength**. Temperature sensors intentionally go `Unavailable` when a probe is docked in the base slot or when no packets arrive for 60 seconds.
 
 ### Opening a GitHub issue
 
