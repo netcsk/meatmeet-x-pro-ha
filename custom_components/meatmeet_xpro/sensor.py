@@ -167,14 +167,23 @@ class MeatMeetSensor(CoordinatorEntity[MeatMeetCoordinator], SensorEntity):
 
     @property
     def native_value(self) -> float | int | None:
+        if not self.available:
+            return None
         probe = self.coordinator.probe(self._probe_id)
-        if probe is None or not self.coordinator.probe_is_fresh(self._probe_id):
+        if probe is None:
             return None
         return self.entity_description.value_fn(probe)
 
     @property
     def available(self) -> bool:
-        return self.coordinator.probe_is_fresh(self._probe_id)
+        if not self.coordinator.probe_is_fresh(self._probe_id):
+            return False
+        probe = self.coordinator.probe(self._probe_id)
+        if probe is None:
+            return False
+        if self.entity_description.key != "battery" and probe.get("docked"):
+            return False
+        return True
 
 
 class MeatMeetBaseBatterySensor(CoordinatorEntity[MeatMeetCoordinator], SensorEntity):
