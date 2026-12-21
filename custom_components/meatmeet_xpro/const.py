@@ -20,7 +20,7 @@ BASE_NAME = "MeatMeet X Pro"
 # 18-19 internal 3
 # 20-21 internal 4
 # 22-23 internal 5
-# 27 docked flag (0x00 = in base slot, 0x01 = removed)
+# 27 docked flag (0x01 = in base slot, 0x00 = removed)
 TELEMETRY_HEADER = bytes((0x4D, 0x45, 0xA6))
 
 # Commands sent to WRITE_CHAR_UUID (captured from official MeatMeet app).
@@ -40,5 +40,5 @@ CMD_TARGET_TEMP_ACK = 0xA9
 UNIT_FAHRENHEIT = "°F"
 UNIT_CELSIUS = "°C"
 
-DEFAULT_STALE_SECONDS = 15
+DEFAULT_STALE_SECONDS = 60
 DEFAULT_KEEPALIVE_SECONDS = 15
