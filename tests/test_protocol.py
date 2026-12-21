@@ -22,25 +22,25 @@ def test_probe_packet():
     assert result.docked is False
 
 
-def test_full_probe_packet_undocked_vs_docked():
-    undocked = bytes.fromhex(
+def test_full_probe_packet_docked_vs_undocked():
+    docked = bytes.fromhex(
         "4d 45 a6 31 01 1f 02 67 29 05 38 95 08 15 00 64 "
         "b2 08 96 08 ae 08 c0 08 00 00 01 01 00 00 00 00 "
         "00 00 00 00 00 7c 0a f1 02 00 00 00 00 bd 00 1d "
         "03 00 00 00 00 6e"
     )
-    docked = bytes.fromhex(
+    undocked = bytes.fromhex(
         "4d 45 a6 31 02 1f 02 68 22 01 6a e9 08 18 00 64 "
         "f2 08 f2 08 f2 08 f2 08 00 00 01 00 00 00 00 00 "
         "00 00 00 00 00 e7 8b 09 02 00 00 00 00 00 00 00 "
         "00 00 00 00 00 9a"
     )
-    r1 = parse_packet(undocked)
-    r2 = parse_packet(docked)
+    r1 = parse_packet(docked)
+    r2 = parse_packet(undocked)
     assert isinstance(r1, ProbeReading)
     assert isinstance(r2, ProbeReading)
-    assert r1.docked is False
-    assert r2.docked is True
+    assert r1.docked is True
+    assert r2.docked is False
 
 
 def test_probe_packet_clamps_battery():
