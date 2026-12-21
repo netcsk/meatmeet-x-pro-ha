@@ -49,5 +49,8 @@ async def async_get_config_entry_diagnostics(
             "advertisement_seen": info is not None,
         },
         "base_usb_power": coordinator.data.get("base_usb_power"),
+        "status_packets": coordinator.data.get("status_packets", {}),
+        "last_raw_telemetry": coordinator.data.get("last_raw_telemetry"),
+        "gatt_characteristics": coordinator.data.get("gatt_characteristics", []),
         "probes": probes,
     }
