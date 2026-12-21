@@ -1,7 +1,9 @@
 {
   "domain": "meatmeet_xpro",
   "name": "MeatMeet X Pro",
-  "version": "0.4.0",
+  "after_dependencies": [
+    "bluetooth_adapters"
+  ],
   "bluetooth": [
     {
       "service_uuid": "0000f5a0-0000-1000-8000-00805f9b34fb"
@@ -10,16 +12,24 @@
       "local_name": "ME_BOX*"
     }
   ],
-  "codeowners": [],
+  "categories": [
+    "sensor"
+  ],
+  "codeowners": [
+    "@netcsk"
+  ],
   "config_flow": true,
+  "connectivity": [
+    "bluetooth"
+  ],
   "dependencies": [
     "bluetooth_adapters"
   ],
-  "after_dependencies": [
-    "bluetooth_adapters"
-  ],
+  "documentation": "https://github.com/netcsk/meatmeet-x-pro-ha",
   "iot_class": "local_push",
+  "issue_tracker": "https://github.com/netcsk/meatmeet-x-pro-ha/issues",
   "requirements": [
     "bleak-retry-connector>=4.6.3"
-  ]
+  ],
+  "version": "0.6.0"
 }
