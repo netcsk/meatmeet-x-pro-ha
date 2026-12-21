@@ -20,7 +20,12 @@ async def async_setup_entry(
 ) -> None:
     """Set up X Pro switches."""
     coordinator = entry.runtime_data
-    async_add_entities([MeatMeetKeepAliveSwitch(coordinator)])
+    async_add_entities(
+        [
+            MeatMeetKeepAliveSwitch(coordinator),
+            MeatMeetSleepWhenDockedSwitch(coordinator),
+        ]
+    )
 
 
 class MeatMeetKeepAliveSwitch(
@@ -60,3 +65,44 @@ class MeatMeetKeepAliveSwitch(
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self.coordinator.async_set_keep_alive(False)
+
+
+class MeatMeetSleepWhenDockedSwitch(
+    CoordinatorEntity[MeatMeetCoordinator], SwitchEntity, RestoreEntity
+):
+    """Switch to pause keep-alive writes when all probes are in the base dock."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Sleep when all probes docked"
+    _attr_icon = "mdi:sleep"
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, coordinator: MeatMeetCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{coordinator.address}_sleep_when_docked"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, coordinator.address)},
+            connections={(CONNECTION_BLUETOOTH, coordinator.address)},
+            name=BASE_NAME,
+            manufacturer="MeatMeet",
+            model="X Pro Base",
+        )
+
+    async def async_added_to_hass(self) -> None:
+        """Restore previous sleep-when-docked preference on startup."""
+        await super().async_added_to_hass()
+        last_state = await self.async_get_last_state()
+        if last_state is not None:
+            await self.coordinator.async_set_sleep_when_docked(
+                last_state.state == STATE_ON
+            )
+
+    @property
+    def is_on(self) -> bool:
+        return self.coordinator.sleep_when_docked
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self.coordinator.async_set_sleep_when_docked(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self.coordinator.async_set_sleep_when_docked(False)
