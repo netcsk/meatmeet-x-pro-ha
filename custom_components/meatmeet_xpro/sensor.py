@@ -130,6 +130,7 @@ async def async_setup_entry(
     entry.async_on_unload(coordinator.async_add_listener(add_new_probes))
     async_add_entities(
         [
+            MeatMeetBaseAmbientAverageSensor(coordinator),
             MeatMeetBaseBatterySensor(coordinator),
             MeatMeetRssiSensor(coordinator),
         ]
@@ -186,6 +187,38 @@ class MeatMeetSensor(CoordinatorEntity[MeatMeetCoordinator], SensorEntity):
         return True
 
 
+class MeatMeetBaseAmbientAverageSensor(
+    CoordinatorEntity[MeatMeetCoordinator], SensorEntity
+):
+    """Average ambient temperature across active (undocked) probes."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Ambient Average"
+    _attr_device_class = SensorDeviceClass.TEMPERATURE
+    _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 1
+
+    def __init__(self, coordinator: MeatMeetCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{coordinator.address}_ambient_average"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, coordinator.address)},
+            connections={(CONNECTION_BLUETOOTH, coordinator.address)},
+            name=BASE_NAME,
+            manufacturer="MeatMeet",
+            model="X Pro Base",
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        return self.coordinator.ambient_average
+
+    @property
+    def available(self) -> bool:
+        return self.coordinator.ambient_average is not None
+
+
 class MeatMeetBaseBatterySensor(CoordinatorEntity[MeatMeetCoordinator], SensorEntity):
     """Diagnostic battery percentage for the X Pro base station."""
 
@@ -209,11 +242,16 @@ class MeatMeetBaseBatterySensor(CoordinatorEntity[MeatMeetCoordinator], SensorEn
 
     @property
     def native_value(self) -> int | None:
+        if not self.available:
+            return None
         return self.coordinator.data.get("base_battery")
 
     @property
     def available(self) -> bool:
-        return self.coordinator.data.get("base_battery") is not None
+        return (
+            self.coordinator.connected
+            and self.coordinator.data.get("base_battery") is not None
+        )
 
 
 class MeatMeetRssiSensor(CoordinatorEntity[MeatMeetCoordinator], SensorEntity):
