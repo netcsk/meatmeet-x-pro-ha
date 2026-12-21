@@ -63,6 +63,7 @@ The X Pro base provides:
 | Signal strength | Latest Bluetooth RSSI; disabled by default (diagnostic) |
 
 Temperature entities become unavailable when no probe telemetry has arrived for 15 seconds. This prevents a disconnected or silent probe from leaving an old temperature looking current.
+Each probe exposes a Docked diagnostic binary sensor and marks its temperature entities Unavailable while docked in the base slot.
 
 ### Keep awake and polling
 
@@ -70,7 +71,6 @@ Probe temperatures are pushed automatically over BLE every second, while base ba
 
 ## Known limitations
 
-- When the base is powered on, both probes continue transmitting telemetry even while docked in the base slot (unless both probes are docked and the base enters sleep mode).
 - Probe target temperatures are visible/usable on the physical X Pro, but the reverse-engineered BLE interface used by this integration is currently read-only; the integration cannot set those targets.
 - Probe names are based on the probe number reported by the base. The integration does not assume specific probe MAC/IDs, so different X Pro kits can be used.
 - Only the X Pro BLE service/protocol is supported.
