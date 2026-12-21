@@ -15,10 +15,17 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CMD_HEARTBEAT,
+    CMD_POLL_BASE_BATTERY,
+    CMD_POLL_USB_POWER,
+    CMD_SESSION_ACTIVE,
+    DEFAULT_KEEPALIVE_SECONDS,
     DEFAULT_STALE_SECONDS,
     DOMAIN,
     NOTIFY_CHAR_UUID,
+    STATUS_BASE_BATTERY,
     STATUS_USB,
+    WRITE_CHAR_UUID,
 )
 from .protocol import ProbeReading, StatusPacket, parse_packet
 
@@ -32,9 +39,11 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.hass = hass
         self.entry = entry
         self.address = entry.data[CONF_ADDRESS].upper()
+        self.keep_alive: bool = True
 
         self._state: dict[str, Any] = {
             "probes": {},
+            "base_battery": None,
             "base_usb_power": None,
             "status_packets": {},
             "gatt_characteristics": [],
@@ -44,6 +53,7 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         }
         self._client: BleakClientWithServiceCache | None = None
         self._connection_task: asyncio.Task | None = None
+        self._keepalive_task: asyncio.Task | None = None
         self._stale_unsub = None
         self._stopped = False
         self._disconnect_event = asyncio.Event()
@@ -92,6 +102,13 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Return the latest state for a probe."""
         return self._state["probes"].get(probe_id)
 
+    async def async_set_keep_alive(self, enabled: bool) -> None:
+        """Enable or disable periodic keep-alive writes to the X Pro base."""
+        self.keep_alive = enabled
+        if enabled and self.connected:
+            await self._async_send_session_poll(include_session_start=True)
+        self.async_set_updated_data(self._state)
+
     async def async_start(self) -> None:
         self._stopped = False
         self._connection_task = asyncio.create_task(
@@ -102,6 +119,7 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def async_stop(self) -> None:
         self._stopped = True
         self._cancel_stale_timer()
+        await self._stop_keepalive_task()
 
         if self._connection_task is not None:
             self._connection_task.cancel()
@@ -124,6 +142,7 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             except Exception as err:  # noqa: BLE001
                 _LOGGER.debug("MeatMeet connection error: %s", err)
 
+            await self._stop_keepalive_task()
             await self._disconnect()
             if not self._stopped:
                 await asyncio.sleep(5)
@@ -159,6 +178,58 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._state["connected"] = True
         self.async_set_updated_data(self._state)
         _LOGGER.debug("Connected to MeatMeet X Pro %s", self.address)
+
+        # Always poll base battery and USB power once on connect, and start session if keep_alive is on.
+        await self._async_send_session_poll(include_session_start=self.keep_alive)
+        self._keepalive_task = asyncio.create_task(
+            self._keepalive_loop(),
+            name=f"meatmeet_xpro_keepalive_{self.address}",
+        )
+
+    async def _keepalive_loop(self) -> None:
+        """Periodically keep the base awake and poll base battery/USB status."""
+        while not self._stopped and self.connected:
+            await asyncio.sleep(DEFAULT_KEEPALIVE_SECONDS)
+            if not self.connected or not self.keep_alive:
+                continue
+            await self._async_send_session_poll(include_session_start=False)
+
+    async def _stop_keepalive_task(self) -> None:
+        if self._keepalive_task is not None:
+            self._keepalive_task.cancel()
+            try:
+                await self._keepalive_task
+            except asyncio.CancelledError:
+                pass
+            self._keepalive_task = None
+
+    async def _async_send_session_poll(self, include_session_start: bool) -> None:
+        """Write heartbeat and base status queries to WRITE_CHAR_UUID."""
+        commands: list[bytes] = []
+        if include_session_start:
+            commands.append(CMD_SESSION_ACTIVE)
+        commands.extend(
+            [
+                CMD_HEARTBEAT,
+                CMD_POLL_BASE_BATTERY,
+                CMD_POLL_USB_POWER,
+            ]
+        )
+
+        for cmd in commands:
+            if not self.connected or self._client is None:
+                return
+            try:
+                await self._client.write_gatt_char(WRITE_CHAR_UUID, cmd, response=True)
+                await asyncio.sleep(0.15)
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug(
+                    "MeatMeet write %s failed on %s: %s",
+                    cmd.hex(" "),
+                    self.address,
+                    err,
+                )
+                return
 
     async def _disconnect(self) -> None:
         client = self._client
@@ -204,7 +275,9 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         elif isinstance(parsed, StatusPacket):
             self._state["status_packets"][f"0x{parsed.command:02x}"] = parsed.payload
-            if parsed.command == STATUS_USB:
+            if parsed.command == STATUS_BASE_BATTERY:
+                self._state["base_battery"] = min(100, max(0, parsed.payload))
+            elif parsed.command == STATUS_USB:
                 self._state["base_usb_power"] = bool(parsed.payload)
 
         self.async_set_updated_data(self._state)
