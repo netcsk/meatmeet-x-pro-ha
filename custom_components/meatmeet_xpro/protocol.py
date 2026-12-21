@@ -47,8 +47,8 @@ def parse_packet(data: bytes) -> ProbeReading | StatusPacket | None:
     if len(data) < 3 or data[0:2] != b"ME":
         return None
 
-    # X Pro telemetry.
-    if len(data) >= 24 and data[:4] == TELEMETRY_HEADER:
+    # X Pro probe telemetry (e.g., ME A6 31 ... or ME A6 15 ...).
+    if len(data) >= 24 and data[:3] == TELEMETRY_HEADER and data[3] in (0x31, 0x15):
         probe_number = data[4]
         probe_id = _mac_from_bytes(data[5:11])
 
@@ -71,7 +71,11 @@ def parse_packet(data: bytes) -> ProbeReading | StatusPacket | None:
             raw_hex=data.hex(" "),
         )
 
-    # Observed short status packets: ME <command> 01 <payload> <crc>.
+    # Solicited 5-byte status packets: ME <command> 01 <payload>.
+    if len(data) == 5 and data[3] == 0x01:
+        return StatusPacket(command=data[2], payload=data[4])
+
+    # Unsolicited 6-byte status packets: ME <command> 01 <payload> <crc>.
     if len(data) == 6 and data[3] == 0x01:
         if crc8_07(data[:5]) != data[5]:
             return None
