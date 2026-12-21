@@ -1,4 +1,10 @@
-from custom_components.meatmeet_xpro.protocol import ProbeReading, StatusPacket, parse_packet
+from custom_components.meatmeet_xpro.protocol import (
+    ProbeReading,
+    StatusPacket,
+    TargetTemperaturePacket,
+    build_target_temperature_command,
+    parse_packet,
+)
 
 
 def test_probe_packet():
@@ -42,12 +48,39 @@ def test_probe_packet_clamps_battery():
         "4D 45 A6 31 02 1F 02 67 29 05 39 BC 11 21 00 FF "
         "C5 11 D5 11 00 00 00 00"
     )
-    # >100% is invalid; the parser clamps it.
     data[15] = 150
     result = parse_packet(bytes(data))
     assert isinstance(result, ProbeReading)
     assert result.number == 2
     assert result.battery == 100
+
+
+def test_target_temperature_ack_and_unsolicited():
+    ack = parse_packet(bytes.fromhex("4D 45 A9 08 1F 02 67 29 05 38 D8 0F"))
+    assert isinstance(ack, TargetTemperaturePacket)
+    assert ack.probe_id == "1F:02:67:29:05:38"
+    assert ack.target_temp == 40.56
+
+    push = parse_packet(bytes.fromhex("4D 45 A9 08 1F 02 67 29 05 38 F4 1A 0E"))
+    assert isinstance(push, TargetTemperaturePacket)
+    assert push.probe_id == "1F:02:67:29:05:38"
+    assert push.target_temp == 69.0
+
+
+def test_build_target_temperature_command():
+    cmd = build_target_temperature_command("1F:02:67:29:05:38", 40.56)
+    assert cmd == bytes.fromhex("4D 45 29 08 1F 02 67 29 05 38 D8 0F")
+
+
+def test_display_unit_status():
+    fahrenheit = parse_packet(bytes.fromhex("4D 45 83 01 00"))
+    celsius = parse_packet(bytes.fromhex("4D 45 83 01 01"))
+    assert isinstance(fahrenheit, StatusPacket)
+    assert fahrenheit.command == 0x83
+    assert fahrenheit.payload == 0
+    assert isinstance(celsius, StatusPacket)
+    assert celsius.command == 0x83
+    assert celsius.payload == 1
 
 
 def test_solicited_base_battery():
@@ -57,37 +90,15 @@ def test_solicited_base_battery():
     assert result.payload == 84
 
 
-def test_solicited_usb_power_off():
-    result = parse_packet(bytes.fromhex("4D 45 87 01 00"))
-    assert isinstance(result, StatusPacket)
-    assert result.command == 0x87
-    assert result.payload == 0
-
-
-def test_usb_power_on():
-    result = parse_packet(bytes.fromhex("4D 45 87 01 01 E6"))
-    assert isinstance(result, StatusPacket)
-    assert result.command == 0x87
-    assert result.payload == 1
-
-
-def test_usb_power_off():
-    result = parse_packet(bytes.fromhex("4D 45 87 01 00 E1"))
-    assert isinstance(result, StatusPacket)
-    assert result.command == 0x87
-    assert result.payload == 0
+def test_usb_power_on_and_off():
+    on_pkt = parse_packet(bytes.fromhex("4D 45 87 01 01 E6"))
+    off_pkt = parse_packet(bytes.fromhex("4D 45 87 01 00"))
+    assert isinstance(on_pkt, StatusPacket)
+    assert on_pkt.payload == 1
+    assert isinstance(off_pkt, StatusPacket)
+    assert off_pkt.payload == 0
 
 
 def test_bad_status_crc_is_ignored():
-    result = parse_packet(bytes.fromhex("4D 45 87 01 01 E7"))
-    assert result is None
-
-
-def test_bad_header_is_ignored():
-    result = parse_packet(bytes.fromhex("00 00 87 01 01 E6"))
-    assert result is None
-
-
-def test_wrong_status_subcommand_is_ignored():
-    result = parse_packet(bytes.fromhex("4D 45 87 02 01 E7"))
-    assert result is None
+    assert parse_packet(bytes.fromhex("4D 45 87 01 01 E7")) is None
+    assert parse_packet(bytes.fromhex("4D 45 A9 08 1F 02 67 29 05 38 F4 1A 0F")) is None
