@@ -270,6 +270,7 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "ambient": parsed.ambient,
                 "battery": parsed.battery,
                 "last_seen": now,
+                "raw_hex": parsed.raw_hex,
             }
             self._schedule_stale_check()
 
