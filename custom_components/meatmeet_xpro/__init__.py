@@ -3,18 +3,14 @@ from __future__ import annotations
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN
 from .coordinator import MeatMeetCoordinator
 
 PLATFORMS = ["binary_sensor", "sensor"]
 type MeatMeetConfigEntry = ConfigEntry[MeatMeetCoordinator]
 
 
-async def async_setup(hass: HomeAssistant, config: dict) -> bool:
-    return True
-
-
 async def async_setup_entry(hass: HomeAssistant, entry: MeatMeetConfigEntry) -> bool:
+    """Set up MeatMeet X Pro from a config entry."""
     coordinator = MeatMeetCoordinator(hass, entry)
     entry.runtime_data = coordinator
 
@@ -26,6 +22,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MeatMeetConfigEntry) -> 
 async def async_unload_entry(
     hass: HomeAssistant, entry: MeatMeetConfigEntry
 ) -> bool:
+    """Unload a MeatMeet X Pro config entry."""
     if not (
         unload_ok := await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     ):
