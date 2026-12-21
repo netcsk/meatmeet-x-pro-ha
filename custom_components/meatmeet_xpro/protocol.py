@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .const import STATUS_USB, TELEMETRY_HEADER
+from .const import TELEMETRY_HEADER
 
 
 @dataclass(frozen=True)
@@ -14,6 +14,7 @@ class ProbeReading:
     internals: tuple[float, ...]
     ambient: float
     battery: int
+    raw_hex: str = ""
 
 
 @dataclass(frozen=True)
@@ -67,6 +68,7 @@ def parse_packet(data: bytes) -> ProbeReading | StatusPacket | None:
             internals=internals,
             ambient=ambient,
             battery=battery,
+            raw_hex=data.hex(" "),
         )
 
     # Observed short status packets: ME <command> 01 <payload> <crc>.
