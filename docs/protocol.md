@@ -6,18 +6,27 @@ These values are based on captures from a MeatMeet X Pro base (`ME_BOXS01` / `ME
 
 - Base model: `ME-BOXS01`
 - Service: `0000f5a0-0000-1000-8000-00805f9b34fb`
-- Notification characteristic: `0000f5a1-0000-1000-8000-00805f9b34fb`
-- Normal telemetry begins `4D 45 A6 31`
-- The integration subscribes to notifications; it does not poll the X Pro.
+- Read/Write/Notify characteristic: `0000f5a1-0000-1000-8000-00805f9b34fb` (handle `0x002e`)
+- Normal probe telemetry begins `4D 45 A6 31` (or `4D 45 A6 15`)
+- Probe telemetry is pushed automatically over notifications, while base status and session keep-alive commands are written to `0000f5a1`.
 
 The integration connects through Home Assistant's Bluetooth stack, so an ESPHome Bluetooth Proxy can provide the remote radio.
+
+## Client write commands (sent to `0000f5a1`)
+
+| Hex bytes | Purpose | Expected reply |
+|---|---|---|
+| `4D 45 03 01 01` | Start active app session (prevents 30-minute idle shutoff) | `4D 45 83 01 01` |
+| `4D 45 03 00` | Periodic session heartbeat ping | `4D 45 83 01 00` |
+| `4D 45 06 00` | Query base station battery percentage | `4D 45 86 01 <percent>` |
+| `4D 45 07 00` | Query base station USB power state | `4D 45 87 01 <00\|01>` |
 
 ## Normal telemetry
 
 | Bytes | Meaning |
 |---|---|
 | 0-1 | `ME` |
-| 2-3 | `A6 31` |
+| 2-3 | `A6 31` (or `A6 15`) |
 | 4 | Probe number |
 | 5-10 | Six-byte probe identifier |
 | 11-12 | Internal sensor 1, uint16 LE / 100 °C |
@@ -37,28 +46,22 @@ Sensor ordering currently confirmed by controlled testing:
 4. Internal 4
 5. Handle-side sensor
 
-The manufacturer lists five internal sensors and one ambient sensor in the X Pro probe specification, but the BLE offsets above are based on packet captures rather than the published manual. urlMeatMeet X Pro manualhttps://manuals.plus/asin/B0FPCMSNJC.pdf
-
 ## Short status frames
 
-Observed six-byte packets use:
+Solicited replies to client write requests are 5 bytes without a trailing CRC:
+
+`ME <command> 01 <payload>`
+
+Unsolicited status notifications are 6 bytes with a trailing CRC-8 (polynomial `0x07`, initial value `0`, no reflection):
 
 `ME <command> 01 <payload> <CRC8>`
 
-CRC is CRC-8 polynomial `0x07`, initial value 0, no reflection.
+### Observed commands
 
-### Command `0x87`
-
-Observed:
-
-- `4D 45 87 01 01 E6` when base USB power was present
-- `4D 45 87 01 00 E1` when base USB power was absent
-
-The integration exposes this as **USB Power**. It is deliberately not called "charging" because the captures establish USB/base power, not probe charging state.
-
-### Other status commands
-
-`0x86` has been observed repeatedly, and `0x82` has been observed once, but their meanings are not established. They are currently ignored.
+- **`0x83`:** Session / heartbeat acknowledgment (`01` = session active, `00` = heartbeat ack).
+- **`0x86`:** Base station battery percentage (`0x00`–`0x64`, e.g., `0x54` = `84%`).
+- **`0x87`:** Base USB power (`0x01` = present, `0x00` = absent). Exposed as **USB Power**.
+- **`0x81` / `0x82`:** Observed during app polling; meanings not yet established.
 
 ## Reverse-engineering cautions
 
