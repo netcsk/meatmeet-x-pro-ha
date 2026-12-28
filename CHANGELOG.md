@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.1
+Minor release to update the brand icons to meet HACS requirements.
+
 ## 0.7.0
 
 * **Base station battery & USB polling:** Add base **Battery** diagnostic sensor (`0x86`) and actively poll base battery (`06 00`) and **USB Power** (`07 00`) over BLE. Both sensors become `Unavailable` when the base disconnects.
