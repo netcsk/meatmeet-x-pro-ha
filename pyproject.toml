@@ -1,7 +1,8 @@
 [project]
 name = "ha-meatmeet-xpro"
-version = "0.7.1"
+version = "0.7.2"
 requires-python = ">=3.12"
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+asyncio_mode = "auto"
