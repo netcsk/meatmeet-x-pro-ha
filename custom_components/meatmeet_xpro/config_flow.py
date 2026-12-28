@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import voluptuous as vol
@@ -7,9 +8,10 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
 from homeassistant.const import CONF_ADDRESS
-from homeassistant.helpers import config_validation as cv
 
 from .const import DOMAIN
+
+MAC_REGEX = re.compile(r"^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$")
 
 
 class MeatMeetXProConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -55,16 +57,23 @@ class MeatMeetXProConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Handle manual setup by entering the X Pro base address."""
+        errors: dict[str, str] = {}
+
         if user_input is not None:
-            address = cv.mac(user_input[CONF_ADDRESS]).upper()
-            await self.async_set_unique_id(address)
-            self._abort_if_unique_id_configured()
-            return self.async_create_entry(
-                title="MeatMeet X Pro",
-                data={CONF_ADDRESS: address},
-            )
+            raw_address = user_input[CONF_ADDRESS].strip()
+            if not MAC_REGEX.match(raw_address):
+                errors[CONF_ADDRESS] = "invalid_mac"
+            else:
+                address = raw_address.replace("-", ":").upper()
+                await self.async_set_unique_id(address)
+                self._abort_if_unique_id_configured()
+                return self.async_create_entry(
+                    title="MeatMeet X Pro",
+                    data={CONF_ADDRESS: address},
+                )
 
         return self.async_show_form(
             step_id="user",
-            data_schema=vol.Schema({vol.Required(CONF_ADDRESS): cv.mac}),
+            data_schema=vol.Schema({vol.Required(CONF_ADDRESS): str}),
+            errors=errors,
         )
