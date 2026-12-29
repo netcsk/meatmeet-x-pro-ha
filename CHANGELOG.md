@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.7.1
+## 7.0.2
+
+* Fix manual config flow Bluetooth MAC address validation (`str` + regex instead of nonexistent `cv.mac`) and display an `invalid_mac` form error when malformed.
+* Add automated `pytest` unit tests and a GitHub Actions workflow covering config flow validation, coordinator state, and packet parsing.
+
+## 7.0.1
+
 Minor release to update the brand icons to meet HACS requirements.
 
 ## 0.7.0
