@@ -1,4 +1,6 @@
 import json
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import HomeAssistant
@@ -29,12 +31,19 @@ async def test_diagnostics_redacts_base_and_probe_macs(hass: HomeAssistant) -> N
     coordinator._notification_handler(None, SAMPLE_FRAME)
     coordinator._state["target_temps"]["1F:02:67:29:05:38"] = 60.0
 
-    diag = await async_get_config_entry_diagnostics(hass, entry)
+    with patch(
+        "custom_components.meatmeet_xpro.diagnostics.async_last_service_info",
+        return_value=SimpleNamespace(rssi=-62),
+    ):
+        diag = await async_get_config_entry_diagnostics(hass, entry)
+
     serialized = json.dumps(diag)
 
     assert "AA:BB:CC:DD:EE:FF" not in serialized
     assert "1F:02:67:29:05:38" not in serialized
     assert "1f 02 67 29 05 38" not in serialized.lower()
+    assert diag["connection"]["rssi"] == -62
+    assert diag["connection"]["advertisement_seen"] is True
     assert "probe_1_REDACTED" in diag["probes"]
     assert diag["probes"]["probe_1_REDACTED"]["raw_hex"].startswith(
         "4d 45 a6 31 01 xx xx xx xx xx xx"
