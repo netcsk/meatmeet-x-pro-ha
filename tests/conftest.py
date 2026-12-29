@@ -1,4 +1,7 @@
+import datetime
+
 import pytest
+from homeassistant.util import dt as dt_util
 
 
 @pytest.fixture(autouse=True)
@@ -14,9 +17,11 @@ def expected_lingering_timers() -> bool:
 
 
 @pytest.fixture(autouse=True)
-def mock_bluetooth_adapters(request: pytest.FixtureRequest) -> None:
-    """Mark bluetooth_adapters and usb as loaded when the hass fixture is used."""
+def mock_bluetooth_adapters(request: pytest.FixtureRequest):
+    """Mark bluetooth_adapters and usb as loaded and reset timezone on teardown."""
     if "hass" in request.fixturenames:
         hass = request.getfixturevalue("hass")
         hass.config.components.add("usb")
         hass.config.components.add("bluetooth_adapters")
+    yield
+    dt_util.set_default_time_zone(datetime.UTC)
