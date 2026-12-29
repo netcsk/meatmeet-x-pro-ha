@@ -1,5 +1,11 @@
 # Changelog
-## 0.7.3
+## 0.7.4
+
+* Clear the base **Ambient Average** sensor immediately (`Unavailable`) when the base station disconnects, rather than waiting for the 60-second probe staleness timeout.
+* Update `README.md` installation instructions and add a My Home Assistant badge for direct Home Assistant Marketplace / HACS installation.
+* Add unit test coverage verifying `ambient_average` clears on disconnect.
+
+* ## 0.7.3
 
 * Redact probe MAC addresses in downloadable diagnostics (`probes`, `target_temps`, `raw_hex`, and `last_raw_telemetry`) alongside the base Bluetooth address.
 
