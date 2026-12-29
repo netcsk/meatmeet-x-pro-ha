@@ -38,8 +38,9 @@ def _make_coordinator(hass: HomeAssistant) -> MeatMeetCoordinator:
 async def test_ambient_average_and_dock_keepalive(hass: HomeAssistant) -> None:
     """Test Ambient Average and dock-aware keep-alive across 1, 2, and 0 active probes."""
     coordinator = _make_coordinator(hass)
-    from unittest.mock import MagicMock
-    
+    coordinator._client = MagicMock(is_connected=True)
+    coordinator._state["connected"] = True
+
     # 1 probe active (21°C), 1 docked -> uses single active probe, keep-alive stays active.
     coordinator._notification_handler(None, PROBE_1_UNDOCKED)
     coordinator._notification_handler(None, PROBE_2_DOCKED)
@@ -82,6 +83,7 @@ async def test_base_status_clears_on_disconnect(hass: HomeAssistant) -> None:
     assert coordinator.data["connected"] is False
     assert coordinator.data["base_battery"] is None
     assert coordinator.data["base_usb_power"] is None
+
 
 async def test_ambient_average_clears_on_disconnect_and_stale(
     hass: HomeAssistant,
