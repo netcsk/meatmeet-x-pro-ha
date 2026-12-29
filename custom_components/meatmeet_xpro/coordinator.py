@@ -114,15 +114,20 @@ class MeatMeetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     @property
     def ambient_average(self) -> float | None:
         """Return average ambient temperature (°C) across active (fresh, undocked) probes."""
+        if not self.connected:
+            return None
+
         active_ambients = [
             probe["ambient"]
             for probe_id, probe in self._state["probes"].items()
-            if self.probe_is_fresh(probe_id) and not probe.get("docked", False)
+            if self.probe_is_fresh(probe_id)
+            and not probe.get("docked", False)
+            and probe.get("ambient") is not None
         ]
         if not active_ambients:
             return None
         return round(sum(active_ambients) / len(active_ambients), 2)
-
+    
     @property
     def data_is_fresh(self) -> bool:
         """Return whether at least one probe has fresh telemetry."""
