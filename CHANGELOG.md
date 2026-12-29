@@ -1,5 +1,5 @@
 # Changelog
-## 7.0.3
+## 0.7.3
 
 * Redact probe MAC addresses in downloadable diagnostics (`probes`, `target_temps`, `raw_hex`, and `last_raw_telemetry`) alongside the base Bluetooth address.
 
