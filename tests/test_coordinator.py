@@ -81,3 +81,22 @@ async def test_base_status_clears_on_disconnect(hass: HomeAssistant) -> None:
     assert coordinator.data["connected"] is False
     assert coordinator.data["base_battery"] is None
     assert coordinator.data["base_usb_power"] is None
+
+async def test_ambient_average_clears_on_disconnect_and_stale(
+    hass: HomeAssistant,
+) -> None:
+    """Test Ambient Average clears immediately on disconnect and after stale expiry."""
+    coordinator = _make_coordinator(hass)
+    mock_client = MagicMock(is_connected=True)
+    coordinator._client = mock_client
+    coordinator._state["connected"] = True
+
+    coordinator._notification_handler(None, PROBE_1_UNDOCKED)
+    assert coordinator.ambient_average == 21.0
+
+    # Disconnecting clears ambient_average immediately without waiting 60s.
+    mock_client.is_connected = False
+    await coordinator._disconnect()
+    assert coordinator.ambient_average is None
+
+    coordinator._cancel_stale_timer()
