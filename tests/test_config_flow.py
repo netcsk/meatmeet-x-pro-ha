@@ -1,12 +1,15 @@
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import pytest
 from homeassistant import config_entries
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 
 from custom_components.meatmeet_xpro.const import DOMAIN
+
+pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 
 
 async def test_user_flow_valid_mac(hass: HomeAssistant) -> None:
