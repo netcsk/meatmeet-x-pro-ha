@@ -1,6 +1,5 @@
-from unittest.mock import AsyncMock, patch
-
 import pytest
+from homeassistant.core import HomeAssistant
 
 
 @pytest.fixture(autouse=True)
@@ -10,16 +9,8 @@ def auto_enable_custom_integrations(enable_custom_integrations):
 
 
 @pytest.fixture(autouse=True)
-def mock_bluetooth_adapters():
-    """Mock bluetooth_adapters and usb setup on headless CI runners without D-Bus."""
-    with (
-        patch(
-            "homeassistant.components.usb.async_setup",
-            new=AsyncMock(return_value=True),
-        ),
-        patch(
-            "homeassistant.components.bluetooth_adapters.async_setup",
-            new=AsyncMock(return_value=True),
-        ),
-    ):
-        yield
+def mock_bluetooth_adapters(hass: HomeAssistant) -> None:
+    """Mark bluetooth_adapters and usb as loaded on headless CI runners."""
+    hass.config.components.add("usb")
+    hass.config.components.add("bluetooth_adapters")
+    
