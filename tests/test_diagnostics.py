@@ -37,7 +37,7 @@ async def test_diagnostics_redacts_base_and_probe_macs(hass: HomeAssistant) -> N
     ):
         diag = await async_get_config_entry_diagnostics(hass, entry)
 
-    serialized = json.dumps(diag)
+    serialized = json.dumps(diag, default=str)
 
     assert "AA:BB:CC:DD:EE:FF" not in serialized
     assert "1F:02:67:29:05:38" not in serialized
