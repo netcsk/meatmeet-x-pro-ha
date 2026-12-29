@@ -17,8 +17,9 @@ async def test_user_flow_valid_mac(hass: HomeAssistant) -> None:
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "user"
 
-    with patch(
-        "custom_components.meatmeet_xpro.async_setup_entry", return_value=True
+    with (
+        patch("custom_components.meatmeet_xpro.async_setup_entry", return_value=True),
+        patch("custom_components.meatmeet_xpro.async_unload_entry", return_value=True),
     ):
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"],
@@ -59,8 +60,9 @@ async def test_bluetooth_discovery_flow(hass: HomeAssistant) -> None:
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "bluetooth_confirm"
 
-    with patch(
-        "custom_components.meatmeet_xpro.async_setup_entry", return_value=True
+    with (
+        patch("custom_components.meatmeet_xpro.async_setup_entry", return_value=True),
+        patch("custom_components.meatmeet_xpro.async_unload_entry", return_value=True),
     ):
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"],
