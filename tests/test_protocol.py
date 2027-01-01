@@ -102,3 +102,15 @@ def test_usb_power_on_and_off():
 def test_bad_status_crc_is_ignored():
     assert parse_packet(bytes.fromhex("4D 45 87 01 01 E7")) is None
     assert parse_packet(bytes.fromhex("4D 45 A9 08 1F 02 67 29 05 38 F4 1A 0F")) is None
+
+def test_sub_freezing_probe_temperatures() -> None:
+    """Test negative Celsius (sub-32°F) internal and ambient readings decode as signed."""
+    # 73 ff = -141 (-1.41°C / 29.46°F), 6a ff = -150 (-1.50°C), fe = -2°C ambient
+    frame = bytes.fromhex(
+        "4d 45 a6 31 01 1f 02 67 29 05 38 73 ff fe 00 64 "
+        "6a ff 73 ff 6a ff 73 ff 00 00 01 00"
+    )
+    parsed = parse_packet(frame)
+    assert isinstance(parsed, ProbeReading)
+    assert parsed.internals == (-1.41, -1.5, -1.41, -1.5, -1.41)
+    assert parsed.ambient == -2.0

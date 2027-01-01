@@ -1,4 +1,9 @@
 # Changelog
+## 0.7.5
+
+* Decode probe internal and ambient temperatures as signed integers in `protocol.py` so sub-freezing readings (< 32 °F / 0 °C) report accurately instead of wrapping to ~654 °C (~1209 °F).
+* Add unit test coverage in `tests/test_protocol.py` for negative Celsius / sub-32 °F telemetry packets.
+
 ## 0.7.4
 
 * Clear the base **Ambient Average** sensor immediately (`Unavailable`) when the base station disconnects, rather than waiting for the 60-second probe staleness timeout.

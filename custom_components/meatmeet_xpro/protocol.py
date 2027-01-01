@@ -77,13 +77,13 @@ def parse_packet(
         probe_id = _mac_from_bytes(data[5:11])
 
         internals = (
-            int.from_bytes(data[11:13], "little") / 100,
-            int.from_bytes(data[16:18], "little") / 100,
-            int.from_bytes(data[18:20], "little") / 100,
-            int.from_bytes(data[20:22], "little") / 100,
-            int.from_bytes(data[22:24], "little") / 100,
+            int.from_bytes(data[11:13], "little", signed=True) / 100,
+            int.from_bytes(data[16:18], "little", signed=True) / 100,
+            int.from_bytes(data[18:20], "little", signed=True) / 100,
+            int.from_bytes(data[20:22], "little", signed=True) / 100,
+            int.from_bytes(data[22:24], "little", signed=True) / 100,
         )
-        ambient = float(data[13])
+        ambient = float(int.from_bytes(data[13:14], "little", signed=True))
         battery = min(100, max(0, data[15]))
         docked = data[27] == 0x01 if len(data) > 27 else False
 
