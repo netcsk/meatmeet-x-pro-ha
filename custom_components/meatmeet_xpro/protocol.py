@@ -83,7 +83,7 @@ def parse_packet(
             int.from_bytes(data[20:22], "little", signed=True) / 100,
             int.from_bytes(data[22:24], "little", signed=True) / 100,
         )
-        ambient = float(int.from_bytes(data[13:14], "little", signed=True))
+        ambient = float(data[13])
         battery = min(100, max(0, data[15]))
         docked = data[27] == 0x01 if len(data) > 27 else False
 
