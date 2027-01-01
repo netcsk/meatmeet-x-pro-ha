@@ -1,4 +1,9 @@
 # Changelog
+## 0.7.6
+
+* **Regression fix (`0.7.5`):** Restore ambient temperature decoding (`data[13]`) in `protocol.py` to an unsigned byte (`0–255 °C`) so ambient readings above 127 °C (260.6 °F) report accurately instead of wrapping to negative values, while keeping the 5 internal temperature channels signed (`int16`).
+* Update `test_sub_freezing_probe_temperatures` in `tests/test_protocol.py` to verify negative Celsius internal readings alongside high positive unsigned ambient temperatures (`200 °C`).
+
 ## 0.7.5
 
 * Decode probe internal and ambient temperatures as signed integers in `protocol.py` so sub-freezing readings (< 32 °F / 0 °C) report accurately instead of wrapping to ~654 °C (~1209 °F).
